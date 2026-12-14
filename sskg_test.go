@@ -2,18 +2,18 @@ package sskg_test
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"github.com/stretchr/testify/assert"
+	"crypto"
+	_ "crypto/sha256"
 	"math/rand"
 	"testing"
 	"time"
 
-	"github.com/oreparaz/sskg"
+	"github.com/UNO-SOFT/sskg"
 )
 
 func TestNext(t *testing.T) {
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
-	for i := 0; i < 10000; i++ {
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
+	for range 10000 {
 		seq.Next()
 	}
 
@@ -23,7 +23,7 @@ func TestNext(t *testing.T) {
 }
 
 func TestSeek(t *testing.T) {
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	seq.Seek(10000)
 
 	if v := seq.Key(32); !bytes.Equal(expected, v) {
@@ -39,7 +39,7 @@ func TestSeekTooFar(t *testing.T) {
 		}
 	}()
 
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	seq.Seek(1 << 33)
 
 	t.Fatal("expected to exhaust the keyspace")
@@ -48,19 +48,21 @@ func TestSeekTooFar(t *testing.T) {
 func assertEqualSeq(t *testing.T, s1 sskg.Seq, s2 sskg.Seq) {
 	v1 := s1.Key(32)
 	v2 := s2.Key(32)
-	assert.Equal(t, v1, v2)
+	if !bytes.Equal(v1, v2) {
+		t.Errorf("not equal %+v != %v", v1, v2)
+	}
 }
 
 func TestSuperseek(t *testing.T) {
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	seq.Seek(10000)
 
-	seq2 := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq2 := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	seq2.Superseek(5000)
 	seq2.Superseek(5000)
 
-	seq3 := sskg.New(sha256.New, make([]byte, 32), 1<<32)
-	for i:=0; i<10; i++ {
+	seq3 := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
+	for range 10 {
 		seq3.Superseek(1000)
 	}
 
@@ -69,11 +71,11 @@ func TestSuperseek(t *testing.T) {
 }
 
 func helperTestSuperseekRandom(t *testing.T) {
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
-	seq2 := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
+	seq2 := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 
 	count := 0
-	for i:=0; i<rand.Intn(10); i++ {
+	for i := 0; i < rand.Intn(10); i++ {
 		n := rand.Intn(1000)
 		count += n
 		seq2.Superseek(n)
@@ -84,17 +86,17 @@ func helperTestSuperseekRandom(t *testing.T) {
 
 func TestSuperseekRandom(t *testing.T) {
 	rand.Seed(time.Now().UnixNano())
-	for i:=0; i<10000; i++ {
+	for range 10000 {
 		helperTestSuperseekRandom(t)
 	}
 }
 
 func BenchmarkNext(b *testing.B) {
-	seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	b.ResetTimer()
 	b.ReportAllocs()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		seq.Next()
 	}
 }
@@ -102,9 +104,9 @@ func BenchmarkNext(b *testing.B) {
 func BenchmarkNext1000(b *testing.B) {
 	b.ReportAllocs()
 
-	for i := 0; i < b.N; i++ {
-		seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
-		for j := 0; j < 1000; j++ {
+	for b.Loop() {
+		seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
+		for range 1000 {
 			seq.Next()
 		}
 	}
@@ -113,8 +115,8 @@ func BenchmarkNext1000(b *testing.B) {
 func BenchmarkSeek1000(b *testing.B) {
 	b.ReportAllocs()
 
-	for i := 0; i < b.N; i++ {
-		seq := sskg.New(sha256.New, make([]byte, 32), 1<<32)
+	for b.Loop() {
+		seq := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 		seq.Seek(1000)
 	}
 }

@@ -1,36 +1,84 @@
 package sskg
 
 import (
-	"crypto/sha256"
-	"encoding/json"
-	"errors"
+	"crypto"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
 )
 
-// MarshalJSON returns the JSON encoding of the (potentially advanced) state Seq.
-func (s *Seq) MarshalJSON() ([]byte, error) {
-	s.Version = serializationVersion
-	j, err := json.Marshal(*s)
-	if err != nil {
-		return nil, err
-	}
-	return j, nil
+var _ json.MarshalerTo = (*Seq)(nil)
+var _ json.UnmarshalerFrom = (*Seq)(nil)
+
+type serSeq struct {
+	Alg   string `json:"alg"`
+	Nodes []node `json:"nodes"`
+}
+
+func (s Seq) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, serSeq{Nodes: s.Nodes, Alg: s.alg.String()})
 }
 
 // UnmarshalJSON returns a hydrated state Seq from its JSON representation
-func UnmarshalJSON(b []byte) (Seq, error) {
-	var s Seq
-	err := json.Unmarshal(b, &s)
-
-	if err != nil {
-		return Seq{}, err
+func (s *Seq) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	var tmp serSeq
+	if err := json.UnmarshalDecode(dec, &tmp); err != nil {
+		return err
 	}
 
-	if s.Version != serializationVersion {
-		return Seq{}, errors.New("unknown serialization version")
+	s.Nodes = tmp.Nodes
+	var err error
+	if s.alg, err = hashOf(tmp.Alg); err != nil {
+		return err
 	}
-
-	s.alg = sha256.New
-	return s, nil
+	s.new = s.alg.New
+	s.size = s.alg.Size()
+	return nil
 }
 
-const serializationVersion = "2020-02-20"
+func hashOf(s string) (crypto.Hash, error) {
+	switch s {
+	case "MD4":
+		return crypto.MD4, nil
+	case "MD5":
+		return crypto.MD5, nil
+	case "SHA-1":
+		return crypto.SHA1, nil
+	case "SHA-224":
+		return crypto.SHA224, nil
+	case "SHA-256":
+		return crypto.SHA256, nil
+	case "SHA-384":
+		return crypto.SHA384, nil
+	case "SHA-512":
+		return crypto.SHA512, nil
+	case "MD5+SHA1":
+		return crypto.MD5SHA1, nil
+	case "RIPEMD-160":
+		return crypto.RIPEMD160, nil
+	case "SHA3-224":
+		return crypto.SHA3_224, nil
+	case "SHA3-256":
+		return crypto.SHA3_256, nil
+	case "SHA3-384":
+		return crypto.SHA3_384, nil
+	case "SHA3-512":
+		return crypto.SHA3_512, nil
+	case "SHA-512/224":
+		return crypto.SHA512_224, nil
+	case "SHA-512/256":
+		return crypto.SHA512_256, nil
+	case "BLAKE2s-256":
+		return crypto.BLAKE2s_256, nil
+	case "BLAKE2b-256":
+		return crypto.BLAKE2b_256, nil
+	case "BLAKE2b-384":
+		return crypto.BLAKE2b_384, nil
+	case "BLAKE2b-512":
+		return crypto.BLAKE2b_512, nil
+	case "ML-DSA μ message representative":
+		return crypto.MLDSAMu, nil
+	default:
+		return 0, fmt.Errorf("unknown hash %s", s)
+	}
+}

@@ -18,37 +18,39 @@
 package sskg
 
 import (
+	"crypto"
+	"crypto/hkdf"
 	"hash"
 	"math"
-
-	"golang.org/x/crypto/hkdf"
 )
 
 // A Seq is a sequence of forward-secure keys.
 type Seq struct {
-	Nodes []node             `json:"nodes"`
-	alg     func() hash.Hash
-	Size    int              `json:"size"`
-	Version string           `json:"version"`
+	new   func() hash.Hash
+	Nodes []node `json:"nodes"`
+	alg   crypto.Hash
+	size  int
 }
 
 // New creates a new Seq with the given hash algorithm, seed, and maximum number
 // of keys.
-func New(alg func() hash.Hash, seed []byte, maxKeys uint) Seq {
-	size := alg().Size()
+func New(alg crypto.Hash, seed []byte, maxKeys uint) Seq {
+	size := alg.Size()
+	f := alg.New
 	return Seq{
+		alg:  alg,
+		size: size,
+		new:  f,
 		Nodes: []node{{
-			K: prf(alg, size, []byte("seed"), seed),
+			K: prf(f, size, []byte("seed"), seed),
 			H: uint(math.Ceil(math.Log2(float64(maxKeys) + 1))),
 		}},
-		alg:  alg,
-		Size: size,
 	}
 }
 
 // Key returns the Seq's current key of the given size.
-func (s Seq) Key(size int) []byte {
-	return prf(s.alg, size, []byte("key"), s.Nodes[len(s.Nodes)-1].K)
+func (s *Seq) Key(size int) []byte {
+	return prf(s.new, size, []byte("key"), s.Nodes[len(s.Nodes)-1].K)
 }
 
 // Next advances the Seq's current key to the next in the sequence.
@@ -58,8 +60,8 @@ func (s *Seq) Next() {
 	k, h := s.pop()
 
 	if h > 1 {
-		s.push(prf(s.alg, s.Size, right, k), h-1)
-		s.push(prf(s.alg, s.Size, left, k), h-1)
+		s.push(prf(s.new, s.size, right, k), h-1)
+		s.push(prf(s.new, s.size, left, k), h-1)
 	}
 }
 
@@ -82,11 +84,11 @@ func (s *Seq) Seek(n int) {
 
 		pow := 1 << h
 		if n < pow {
-			s.push(prf(s.alg, s.Size, right, k), h)
-			k = prf(s.alg, s.Size, left, k)
+			s.push(prf(s.new, s.size, right, k), h)
+			k = prf(s.new, s.size, left, k)
 			n--
 		} else {
-			k = prf(s.alg, s.Size, right, k)
+			k = prf(s.new, s.size, right, k)
 			n -= pow
 		}
 	}
@@ -100,7 +102,7 @@ func (s *Seq) Superseek(n int) {
 
 	delta := n
 	for delta >= (1<<h)-1 {
-		delta -= (1<<h)-1
+		delta -= (1 << h) - 1
 		k, h = s.pop()
 	}
 	n = delta
@@ -114,11 +116,11 @@ func (s *Seq) Superseek(n int) {
 
 		pow := 1 << h
 		if n < pow {
-			s.push(prf(s.alg, s.Size, right, k), h)
-			k = prf(s.alg, s.Size, left, k)
+			s.push(prf(s.new, s.size, right, k), h)
+			k = prf(s.new, s.size, left, k)
 			n--
 		} else {
-			k = prf(s.alg, s.Size, right, k)
+			k = prf(s.new, s.size, right, k)
 			n -= pow
 		}
 	}
@@ -147,8 +149,9 @@ var (
 )
 
 func prf(alg func() hash.Hash, size int, label, seed []byte) []byte {
-	buf := make([]byte, size)
-	kdf := hkdf.New(alg, seed, nil, label)
-	_, _ = kdf.Read(buf)
-	return buf
+	b, err := hkdf.Key(alg, seed, nil, string(label), size)
+	if err != nil {
+		panic(err) // FIPS or key size
+	}
+	return b
 }
