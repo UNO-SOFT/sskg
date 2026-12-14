@@ -35,7 +35,8 @@ func TestSeekTooFar(t *testing.T) {
 	defer func() {
 		e := recover()
 		if e != "keyspace exhausted" {
-			t.Errorf("Unexpected error: %v", e)
+			t.Errorf("Unexpected error: %+v", e)
+			panic(e)
 		}
 	}()
 
@@ -58,12 +59,12 @@ func TestSuperseek(t *testing.T) {
 	seq.Seek(10000)
 
 	seq2 := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
-	seq2.Superseek(5000)
-	seq2.Superseek(5000)
+	seq2.Seek(5000)
+	seq2.Seek(5000)
 
 	seq3 := sskg.New(crypto.SHA256, make([]byte, 32), 1<<32)
 	for range 10 {
-		seq3.Superseek(1000)
+		seq3.Seek(1000)
 	}
 
 	assertEqualSeq(t, seq, seq2)
@@ -78,7 +79,7 @@ func helperTestSuperseekRandom(t *testing.T) {
 	for i := 0; i < rand.Intn(10); i++ {
 		n := rand.Intn(1000)
 		count += n
-		seq2.Superseek(n)
+		seq2.Seek(n)
 	}
 	seq.Seek(count)
 	assertEqualSeq(t, seq, seq2)

@@ -27,7 +27,7 @@ import (
 // A Seq is a sequence of forward-secure keys.
 type Seq struct {
 	new   func() hash.Hash
-	Nodes []node `json:"nodes"`
+	nodes []node
 	alg   crypto.Hash
 	size  int
 }
@@ -41,7 +41,7 @@ func New(alg crypto.Hash, seed []byte, maxKeys uint) Seq {
 		alg:  alg,
 		size: size,
 		new:  f,
-		Nodes: []node{{
+		nodes: []node{{
 			K: prf(f, size, []byte("seed"), seed),
 			H: uint(math.Ceil(math.Log2(float64(maxKeys) + 1))),
 		}},
@@ -50,7 +50,7 @@ func New(alg crypto.Hash, seed []byte, maxKeys uint) Seq {
 
 // Key returns the Seq's current key of the given size.
 func (s *Seq) Key(size int) []byte {
-	return prf(s.new, size, []byte("key"), s.Nodes[len(s.Nodes)-1].K)
+	return prf(s.new, size, []byte("key"), s.nodes[len(s.nodes)-1].K)
 }
 
 // Next advances the Seq's current key to the next in the sequence.
@@ -68,40 +68,11 @@ func (s *Seq) Next() {
 // Seek moves the Seq to the N-th key without having to calculate all of the
 // intermediary keys. It is equivalent to, but faster than, N invocations of
 // Next().
-// WARNING: Seek does not work when the state is already advanced. If you
-// want to keep advancing a state that has already been advanced, use
-// Superseek. You probably just want to use Superseek.
-// This method will probably be superseded by Superseek in a future version.
 func (s *Seq) Seek(n int) {
 	k, h := s.pop()
 
-	for n > 0 {
-		h--
-
-		if h <= 0 {
-			panic("keyspace exhausted")
-		}
-
-		pow := 1 << h
-		if n < pow {
-			s.push(prf(s.new, s.size, right, k), h)
-			k = prf(s.new, s.size, left, k)
-			n--
-		} else {
-			k = prf(s.new, s.size, right, k)
-			n -= pow
-		}
-	}
-
-	s.push(k, h)
-}
-
-// Superseek is equivalent to Seek, but works even when the state is already advanced.
-func (s *Seq) Superseek(n int) {
-	k, h := s.pop()
-
 	delta := n
-	for delta >= (1<<h)-1 {
+	for delta >= (1<<h)-1 && len(s.nodes) > 0 {
 		delta -= (1 << h) - 1
 		k, h = s.pop()
 	}
@@ -129,13 +100,13 @@ func (s *Seq) Superseek(n int) {
 }
 
 func (s *Seq) pop() ([]byte, uint) {
-	node := s.Nodes[len(s.Nodes)-1]
-	s.Nodes = s.Nodes[:len(s.Nodes)-1]
+	node := s.nodes[len(s.nodes)-1]
+	s.nodes = s.nodes[:len(s.nodes)-1]
 	return node.K, node.H
 }
 
 func (s *Seq) push(k []byte, h uint) {
-	s.Nodes = append(s.Nodes, node{K: k, H: h})
+	s.nodes = append(s.nodes, node{K: k, H: h})
 }
 
 type node struct {

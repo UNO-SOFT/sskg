@@ -16,7 +16,7 @@ type serSeq struct {
 }
 
 func (s Seq) MarshalJSONTo(enc *jsontext.Encoder) error {
-	return json.MarshalEncode(enc, serSeq{Nodes: s.Nodes, Alg: s.alg.String()})
+	return json.MarshalEncode(enc, serSeq{Nodes: s.nodes, Alg: s.alg.String()})
 }
 
 // UnmarshalJSON returns a hydrated state Seq from its JSON representation
@@ -26,7 +26,7 @@ func (s *Seq) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 
-	s.Nodes = tmp.Nodes
+	s.nodes = tmp.Nodes
 	var err error
 	if s.alg, err = hashOf(tmp.Alg); err != nil {
 		return err
