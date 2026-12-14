@@ -1,3 +1,9 @@
+// Copyright (c) 2026 Tamás Gulácsi.
+// Copyright (c) 2022 oreparaz
+// Copyright (c) 2014 Coda Hale
+//
+// SPDX-License-Identifier: AGPL-3.0
+
 // Package sskg provides a Go implementation of Seekable Sequential Key
 // Generators (SSKGs). Specifically, this package provides an HKDF-based
 // implementation of a binary tree-based SSKG as described by Marson and

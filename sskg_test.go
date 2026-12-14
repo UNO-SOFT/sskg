@@ -1,3 +1,9 @@
+// Copyright (c) 2026 Tamás Gulácsi.
+// Copyright (c) 2022 oreparaz
+// Copyright (c) 2014 Coda Hale
+//
+// SPDX-License-Identifier: AGPL-3.0
+
 package sskg_test
 
 import (
